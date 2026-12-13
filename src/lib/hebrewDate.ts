@@ -70,6 +70,37 @@ export const PARSHIOT = [
   'ויקהל-פקודי','תזריע-מצורע','אחרי מות-קדושים','בהר-בחוקותי','מטות-מסעי','נצבים-וילך',
 ];
 
+export function getCurrentParsha(): string {
+  try {
+    const today = new Hebcal.HDate(new Date());
+    const nextShabbat = today.onOrAfter(6);
+    const events = Hebcal.calendar({
+      year: nextShabbat.getFullYear(),
+      isHebrewYear: true,
+      il: true,
+      sedrot: true,
+    });
+    const shabbatAbs = nextShabbat.abs();
+    const parshaEvent = events.find(
+      e => e.getDate().abs() === shabbatAbs && e.getDesc().startsWith('Parashat ')
+    );
+    if (parshaEvent) {
+      return parshaEvent.render('he').replace(/^פרשת\s*/, '');
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
+export function parshaMatchesWeek(memberParsha: string, weekParsha: string): boolean {
+  if (!memberParsha || !weekParsha) return false;
+  if (memberParsha === weekParsha) return true;
+  const weekParts = weekParsha.split('-');
+  const memberParts = memberParsha.split('-');
+  return weekParts.some(w => memberParts.some(m => m === w));
+}
+
 export function hebrewDateFromGregorian(date: Date): HebrewDate {
   const hd = new Hebcal.HDate(date);
   return {

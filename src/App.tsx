@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Search, Plus, Users, LogIn, LogOut } from 'lucide-react';
+import { Search, Plus, Users, LogIn, LogOut, BookOpen } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from './lib/firebaseClient';
 import { signInWithGoogle, signOut } from './lib/authService';
@@ -8,6 +8,7 @@ import type { CommunityMember } from './types';
 import MemberCard from './components/MemberCard';
 import MemberDetailModal from './components/MemberDetailModal';
 import MemberFormModal from './components/MemberFormModal';
+import WeeklyReport from './components/WeeklyReport';
 
 type MemberDraft = Omit<CommunityMember, 'status' | 'createdAt' | 'updatedAt'>;
 
@@ -18,6 +19,7 @@ export default function App() {
   const [showForm, setShowForm] = useState(false);
   const [editingMember, setEditingMember] = useState<CommunityMember | null>(null);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState<'members' | 'weekly'>('members');
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, setCurrentUser);
@@ -111,6 +113,23 @@ export default function App() {
         </div>
       </header>
 
+      {/* Tab bar */}
+      <div className="bg-white border-b border-amber-200/80 px-4 shadow-xs">
+        <div className="max-w-2xl mx-auto flex gap-1 py-2">
+          <TabBtn active={activeTab === 'members'} onClick={() => setActiveTab('members')}>
+            <Users size={15} /> חברים
+          </TabBtn>
+          <TabBtn active={activeTab === 'weekly'} onClick={() => setActiveTab('weekly')}>
+            <BookOpen size={15} /> דוח שבועי
+          </TabBtn>
+        </div>
+      </div>
+
+      {activeTab === 'weekly' ? (
+        <div className="px-4 pt-4 pb-28 max-w-2xl w-full mx-auto">
+          <WeeklyReport members={members} />
+        </div>
+      ) : (
       <div className="px-4 pt-5 pb-3 max-w-2xl w-full mx-auto flex flex-col gap-3">
         {/* Search */}
         <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4">
@@ -157,15 +176,18 @@ export default function App() {
           </div>
         </div>
       </div>
+      )}
 
-      {/* FAB */}
-      <button
-        onClick={() => setShowForm(true)}
-        className="fixed bottom-6 left-5 flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-5 py-3.5 rounded-full shadow-lg shadow-amber-200 font-extrabold text-sm transition-all active:scale-95"
-      >
-        <Plus size={18} />
-        הוסף חבר
-      </button>
+      {/* FAB — members tab only */}
+      {activeTab === 'members' && (
+        <button
+          onClick={() => setShowForm(true)}
+          className="fixed bottom-6 left-5 flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-5 py-3.5 rounded-full shadow-lg shadow-amber-200 font-extrabold text-sm transition-all active:scale-95"
+        >
+          <Plus size={18} />
+          הוסף חבר
+        </button>
+      )}
 
       {/* Modals */}
       {selectedMember && (
@@ -184,5 +206,18 @@ export default function App() {
         />
       )}
     </div>
+  );
+}
+
+function TabBtn({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-extrabold text-sm transition-all ${
+        active ? 'bg-amber-600 text-white shadow-sm' : 'text-amber-800 hover:bg-amber-50'
+      }`}
+    >
+      {children}
+    </button>
   );
 }
