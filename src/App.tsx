@@ -22,6 +22,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<'members' | 'weekly'>('members');
 
   useEffect(() => {
+    if (!auth) return;
     const unsubscribe = onAuthStateChanged(auth, setCurrentUser);
     return unsubscribe;
   }, []);

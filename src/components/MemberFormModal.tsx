@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Trash2, Flame } from 'lucide-react';
-import type { CommunityMember, Yahrzeit } from '../types';
+import type { CommunityMember, Yahrzeit, Tribe, SonInLaw } from '../types';
 import { getBarMitzvahParsha, HEB_NUMS, MONTH_NAMES, PARSHIOT } from '../lib/hebrewDate';
 
 type MemberDraft = Omit<CommunityMember, 'status' | 'createdAt' | 'updatedAt'>;
@@ -35,7 +35,12 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
   const [wifeFirstName, setWifeFirstName] = useState(initialData?.wife?.firstName ?? '');
   const [wifeFatherName, setWifeFatherName] = useState(initialData?.wife?.fatherName ?? '');
   const [sons, setSons] = useState<string[]>(initialData?.sons.map(s => s.firstName) ?? []);
+  const [sonsInLaw, setSonsInLaw] = useState<SonInLaw[]>(initialData?.sonsInLaw ?? []);
+  const [anniversary, setAnniversary] = useState<{ day: number; month: number } | null>(
+    initialData?.weddingAnniversary ?? null
+  );
   const [yahrzeits, setYahrzeits] = useState<Yahrzeit[]>(initialData?.yahrzeits ?? []);
+  const [tribe, setTribe] = useState<Tribe | ''>(initialData?.tribe ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Suggest parsha when date changes (only if user hasn't manually picked one)
@@ -69,7 +74,10 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
         ? { firstName: wifeFirstName.trim(), lastName: lastName.trim(), fatherName: wifeFatherName.trim(), gender: 'female' }
         : undefined,
       sons: sons.filter(Boolean).map(s => ({ firstName: s.trim() })),
+      sonsInLaw: sonsInLaw.filter(s => s.firstName.trim()),
+      ...(anniversary ? { weddingAnniversary: anniversary } : {}),
       yahrzeits: yahrzeits.filter(y => y.name.trim()),
+      ...(tribe ? { tribe } : {}),
     };
     onSave(draft);
   }
@@ -108,6 +116,27 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
             <Field label="שם האב" error={errors.fatherName}>
               <input className={input(errors.fatherName)} value={fatherName} onChange={e => setFatherName(e.target.value)} placeholder="אברהם" />
             </Field>
+            <div>
+              <label className="text-sm font-semibold text-amber-900 block mb-2">כהן / לוי / ישראל</label>
+              <div className="flex gap-2">
+                {(['כהן', 'לוי', 'ישראל'] as Tribe[]).map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTribe(tribe === t ? '' : t)}
+                    className={`flex-1 py-2 rounded-xl font-extrabold text-sm border transition-all ${
+                      tribe === t
+                        ? t === 'כהן' ? 'bg-blue-600 text-white border-blue-600'
+                          : t === 'לוי' ? 'bg-purple-600 text-white border-purple-600'
+                          : 'bg-amber-700 text-white border-amber-700'
+                        : 'bg-white border-amber-300 text-amber-800 hover:bg-amber-50'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
             <Field label="טלפון" error={errors.phone}>
               <input className={input(errors.phone)} dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="050-0000000" type="tel" />
             </Field>
@@ -179,6 +208,73 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
                 <Plus size={15} /> הוסף בן
               </button>
             </div>
+
+            {/* חתנים */}
+            <div className="mt-1 border-t border-amber-100 pt-3">
+              <p className="text-sm font-extrabold text-amber-950 font-['Heebo'] mb-2">חתנים</p>
+              <div className="flex flex-col gap-2">
+                {sonsInLaw.map((sil, i) => (
+                  <div key={i} className="bg-amber-50 rounded-xl border border-amber-200 p-3 flex flex-col gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-amber-600 shrink-0">חתן {i + 1}</span>
+                      <button type="button" onClick={() => setSonsInLaw(prev => prev.filter((_, j) => j !== i))} className="mr-auto p-1 text-amber-400 hover:text-rose-500 transition-colors">
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-xs text-amber-700 font-semibold block mb-1">שם פרטי</label>
+                        <input className={input()} value={sil.firstName}
+                          onChange={e => setSonsInLaw(prev => prev.map((s, j) => j === i ? { ...s, firstName: e.target.value } : s))}
+                          placeholder="שמואל" />
+                      </div>
+                      <div>
+                        <label className="text-xs text-amber-700 font-semibold block mb-1">שם אביו</label>
+                        <input className={input()} value={sil.fatherName}
+                          onChange={e => setSonsInLaw(prev => prev.map((s, j) => j === i ? { ...s, fatherName: e.target.value } : s))}
+                          placeholder="דוד" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button type="button"
+                onClick={() => setSonsInLaw(prev => [...prev, { firstName: '', fatherName: '', lastName: '' }])}
+                className="mt-2 flex items-center gap-1 text-sm text-amber-600 hover:text-amber-800 font-extrabold transition-colors">
+                <Plus size={15} /> הוסף חתן
+              </button>
+            </div>
+          </FormSection>
+
+          {/* תאריך נישואין */}
+          <FormSection title="תאריך נישואין">
+            {anniversary ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-amber-700 font-semibold block mb-1">יום</label>
+                    <select className={select()} value={anniversary.day} onChange={e => setAnniversary(a => a ? { ...a, day: Number(e.target.value) } : a)}>
+                      {HEB_DAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs text-amber-700 font-semibold block mb-1">חודש</label>
+                    <select className={select()} value={anniversary.month} onChange={e => setAnniversary(a => a ? { ...a, month: Number(e.target.value) } : a)}>
+                      {MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <button type="button" onClick={() => setAnniversary(null)} className="text-xs text-rose-400 hover:text-rose-600 font-semibold mt-1">
+                  הסר תאריך נישואין
+                </button>
+              </>
+            ) : (
+              <button type="button"
+                onClick={() => setAnniversary({ day: 1, month: 7 })}
+                className="flex items-center gap-1 text-sm text-amber-600 hover:text-amber-800 font-extrabold transition-colors">
+                <Plus size={15} /> הוסף תאריך נישואין
+              </button>
+            )}
           </FormSection>
 
           {/* יארצייטים */}

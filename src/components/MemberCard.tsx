@@ -51,10 +51,21 @@ export default function MemberCard({ member, onClick }: Props) {
         {formatHebrewDate(member.dateOfBirth)}
       </div>
 
-      {/* Status badge */}
-      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusClass}`}>
-        {statusLabel}
-      </span>
+      {/* Tribe + status */}
+      <div className="flex flex-col items-end gap-1 shrink-0">
+        {member.tribe && (
+          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+            member.tribe === 'כהן' ? 'bg-blue-100 text-blue-800' :
+            member.tribe === 'לוי' ? 'bg-purple-100 text-purple-800' :
+            'bg-slate-100 text-slate-600'
+          }`}>
+            {member.tribe}
+          </span>
+        )}
+        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${statusClass}`}>
+          {statusLabel}
+        </span>
+      </div>
     </button>
   );
 }

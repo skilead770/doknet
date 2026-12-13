@@ -1,4 +1,4 @@
-import { X, Phone, Calendar, BookOpen, Heart, Users, Flame, Mail } from 'lucide-react';
+import { X, Phone, Calendar, BookOpen, Heart, Users, Flame, Mail, Star } from 'lucide-react';
 import type { CommunityMember } from '../types';
 import { formatHebrewName } from '../types';
 import { formatHebrewDate, formatYahrzeit } from '../lib/hebrewDate';
@@ -37,6 +37,15 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
         <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-5">
           {/* פרטים אישיים */}
           <Section title="פרטים אישיים">
+            {member.tribe && (
+              <DetailRow icon={<Star size={15} className={member.tribe === 'כהן' ? 'text-blue-500' : member.tribe === 'לוי' ? 'text-purple-500' : 'text-amber-500'} />} label="שבט">
+                <span className={`font-black text-sm px-2.5 py-0.5 rounded-full ${
+                  member.tribe === 'כהן' ? 'bg-blue-100 text-blue-800' :
+                  member.tribe === 'לוי' ? 'bg-purple-100 text-purple-800' :
+                  'bg-slate-100 text-slate-700'
+                }`}>{member.tribe}</span>
+              </DetailRow>
+            )}
             <DetailRow icon={<Phone size={15} className="text-amber-500" />} label="טלפון">
               <a href={`tel:${member.phone}`} className="text-amber-700 underline underline-offset-2 font-semibold" dir="ltr">
                 {member.phone}
@@ -60,11 +69,16 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
           </Section>
 
           {/* משפחה */}
-          {(member.wife || member.sons.length > 0) && (
+          {(member.wife || member.sons.length > 0 || (member.sonsInLaw && member.sonsInLaw.length > 0) || member.weddingAnniversary) && (
             <Section title="משפחה">
               {member.wife && (
                 <DetailRow icon={<Heart size={15} className="text-rose-400" />} label="אשה">
                   <span className="font-semibold text-amber-950">{formatHebrewName(member.wife)}</span>
+                </DetailRow>
+              )}
+              {member.weddingAnniversary && (
+                <DetailRow icon={<Star size={15} className="text-rose-300" />} label="תאריך נישואין">
+                  <span className="font-semibold text-amber-950">{formatYahrzeit(member.weddingAnniversary.day, member.weddingAnniversary.month)}</span>
                 </DetailRow>
               )}
               {member.sons.length > 0 && (
@@ -73,6 +87,17 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
                     {member.sons.map((son, i) => (
                       <span key={i} className="font-semibold text-amber-950">
                         {son.firstName} {member.name.lastName} בן {member.name.firstName}
+                      </span>
+                    ))}
+                  </div>
+                </DetailRow>
+              )}
+              {member.sonsInLaw && member.sonsInLaw.length > 0 && (
+                <DetailRow icon={<Users size={15} className="text-purple-400" />} label="חתנים">
+                  <div className="flex flex-col gap-1">
+                    {member.sonsInLaw.map((sil, i) => (
+                      <span key={i} className="font-semibold text-amber-950">
+                        {sil.firstName} בן {sil.fatherName}
                       </span>
                     ))}
                   </div>

@@ -31,9 +31,11 @@ export default function WeeklyReport({ members }: Props) {
     }
   }, []);
 
-  const honorees = members.filter(
-    m => m.barMitzvahParsha && parshaMatchesWeek(m.barMitzvahParsha, selectedParsha)
-  );
+  const TRIBE_ORDER: Record<string, number> = { 'כהן': 0, 'לוי': 1, 'ישראל': 2 };
+
+  const honorees = members
+    .filter(m => m.barMitzvahParsha && parshaMatchesWeek(m.barMitzvahParsha, selectedParsha))
+    .sort((a, b) => (TRIBE_ORDER[a.tribe ?? 'ישראל'] ?? 2) - (TRIBE_ORDER[b.tribe ?? 'ישראל'] ?? 2));
 
   return (
     <div className="flex flex-col gap-4" dir="rtl">
@@ -81,9 +83,18 @@ export default function WeeklyReport({ members }: Props) {
                   {member.name.firstName[0]}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-extrabold text-amber-950 font-['Heebo'] truncate">
-                    {formatHebrewName(member.name)}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="font-extrabold text-amber-950 font-['Heebo'] truncate">
+                      {formatHebrewName(member.name)}
+                    </p>
+                    {member.tribe && (
+                      <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-full shrink-0 ${
+                        member.tribe === 'כהן' ? 'bg-blue-100 text-blue-800' :
+                        member.tribe === 'לוי' ? 'bg-purple-100 text-purple-800' :
+                        'bg-slate-100 text-slate-600'
+                      }`}>{member.tribe}</span>
+                    )}
+                  </div>
                   <p className="text-xs text-amber-500 font-semibold">
                     פרשת {member.barMitzvahParsha}
                   </p>
