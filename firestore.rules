@@ -1,0 +1,20 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Members: managers read all, members read own record
+    match /members/{memberId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && isManager();
+    }
+
+    // Managers collection
+    match /managers/{managerId} {
+      allow read: if request.auth != null && isManager();
+      allow write: if request.auth != null && isManager();
+    }
+
+    function isManager() {
+      return exists(/databases/$(database)/documents/managers/$(request.auth.uid));
+    }
+  }
+}

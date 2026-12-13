@@ -1,0 +1,64 @@
+import * as Hebcal from '@hebcal/core';
+import type { HebrewDate } from '../types';
+
+const MONTH_NAMES: Record<number, string> = {
+  1: 'ניסן', 2: 'אייר', 3: 'סיוון', 4: 'תמוז', 5: 'אב', 6: 'אלול',
+  7: 'תשרי', 8: 'חשוון', 9: 'כסלו', 10: 'טבת', 11: 'שבט', 12: 'אדר', 13: 'אדר ב׳',
+};
+
+const HEB_NUMS = [
+  '', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י',
+  'יא', 'יב', 'יג', 'יד', 'טו', 'טז', 'יז', 'יח', 'יט', 'כ',
+  'כא', 'כב', 'כג', 'כד', 'כה', 'כו', 'כז', 'כח', 'כט', 'ל',
+];
+
+export function formatHebrewDate(d: HebrewDate): string {
+  const day = HEB_NUMS[d.day] ?? String(d.day);
+  const month = MONTH_NAMES[d.month] ?? String(d.month);
+  return `${day}׳ ${month} ${d.year}`;
+}
+
+const calendarCache = new Map<number, Hebcal.Event[]>();
+
+function getCalendarForYear(hebrewYear: number): Hebcal.Event[] {
+  if (!calendarCache.has(hebrewYear)) {
+    const events = Hebcal.calendar({
+      year: hebrewYear,
+      isHebrewYear: true,
+      il: true,
+      sedrot: true,
+    });
+    calendarCache.set(hebrewYear, events);
+  }
+  return calendarCache.get(hebrewYear)!;
+}
+
+export function getBarMitzvahParsha(dob: HebrewDate): string {
+  try {
+    const hdate = new Hebcal.HDate(dob.day, dob.month, dob.year);
+    const bmYear = dob.year + 13;
+    const bmDate = new Hebcal.HDate(hdate.getDate(), hdate.getMonth(), bmYear);
+    const shabbat = bmDate.onOrAfter(6); // next Shabbat on or after bar mitzvah date
+
+    const events = getCalendarForYear(shabbat.getFullYear());
+    const parshaEvent = events.find(
+      e => e.getDate().abs() === shabbat.abs() && e.getDesc().startsWith('Parashat ')
+    );
+
+    if (parshaEvent) {
+      return parshaEvent.render('he').replace(/^פרשת\s*/, '') || 'לא ידוע';
+    }
+    return 'לא ידוע';
+  } catch {
+    return 'לא ידוע';
+  }
+}
+
+export function hebrewDateFromGregorian(date: Date): HebrewDate {
+  const hd = new Hebcal.HDate(date);
+  return {
+    year: hd.getFullYear(),
+    month: hd.getMonth(),
+    day: hd.getDate(),
+  };
+}
