@@ -15,7 +15,8 @@ const HEB_NUMS = [
 export function formatHebrewDate(d: HebrewDate): string {
   const day = HEB_NUMS[d.day] ?? String(d.day);
   const month = MONTH_NAMES[d.month] ?? String(d.month);
-  return `${day}׳ ${month} ${d.year}`;
+  const yearStr = Hebcal.gematriya(d.year);
+  return `${day}׳ ${month} ${yearStr}`;
 }
 
 const calendarCache = new Map<number, Hebcal.Event[]>();
