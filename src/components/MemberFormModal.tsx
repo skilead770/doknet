@@ -1,45 +1,48 @@
-import { useState } from 'react';
-import { X, Plus, Trash2 } from 'lucide-react';
-import type { CommunityMember, HebrewDate } from '../types';
-import { getBarMitzvahParsha } from '../lib/hebrewDate';
+import { useState, useEffect } from 'react';
+import { X, Plus, Trash2, Flame } from 'lucide-react';
+import type { CommunityMember, Yahrzeit } from '../types';
+import { getBarMitzvahParsha, HEB_NUMS, MONTH_NAMES, PARSHIOT } from '../lib/hebrewDate';
 
-type MemberDraft = Omit<CommunityMember, 'id' | 'status' | 'createdAt' | 'updatedAt'>;
+type MemberDraft = Omit<CommunityMember, 'status' | 'createdAt' | 'updatedAt'>;
 
 interface Props {
   onSave: (member: MemberDraft) => void;
   onClose: () => void;
+  initialData?: CommunityMember;
 }
 
-const MONTHS = [
-  { value: 1, label: 'ניסן' }, { value: 2, label: 'אייר' }, { value: 3, label: 'סיוון' },
-  { value: 4, label: 'תמוז' }, { value: 5, label: 'אב' }, { value: 6, label: 'אלול' },
-  { value: 7, label: 'תשרי' }, { value: 8, label: 'חשוון' }, { value: 9, label: 'כסלו' },
-  { value: 10, label: 'טבת' }, { value: 11, label: 'שבט' }, { value: 12, label: 'אדר' },
-  { value: 13, label: 'אדר ב׳' },
-];
+const MONTHS = Object.entries(MONTH_NAMES).map(([v, label]) => ({ value: Number(v), label }));
 
-const DAYS = Array.from({ length: 30 }, (_, i) => i + 1);
-const YEARS = Array.from({ length: 101 }, (_, i) => 5700 + i);
+const HEB_DAYS = Array.from({ length: 30 }, (_, i) => ({
+  value: i + 1,
+  label: HEB_NUMS[i + 1],
+}));
 
-function emptyDate(): HebrewDate { return { year: 5750, month: 7, day: 1 }; }
+const DEFAULT_DOB = { year: 5750, month: 7, day: 1 };
+const DEFAULT_YZ = { name: '', day: 1, month: 7 };
 
-export default function MemberFormModal({ onSave, onClose }: Props) {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [fatherName, setFatherName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [dob, setDob] = useState<HebrewDate>(emptyDate());
-  const [hasWife, setHasWife] = useState(false);
-  const [wifeFirstName, setWifeFirstName] = useState('');
-  const [wifeFatherName, setWifeFatherName] = useState('');
-  const [sons, setSons] = useState<string[]>([]);
+export default function MemberFormModal({ onSave, onClose, initialData }: Props) {
+  const isEdit = !!initialData;
+
+  const [firstName, setFirstName] = useState(initialData?.name.firstName ?? '');
+  const [lastName, setLastName] = useState(initialData?.name.lastName ?? '');
+  const [fatherName, setFatherName] = useState(initialData?.name.fatherName ?? '');
+  const [phone, setPhone] = useState(initialData?.phone ?? '');
+  const [email, setEmail] = useState(initialData?.email ?? '');
+  const [dob, setDob] = useState(initialData?.dateOfBirth ?? DEFAULT_DOB);
+  const [parsha, setParsha] = useState(initialData?.barMitzvahParsha ?? getBarMitzvahParsha(DEFAULT_DOB));
+  const [hasWife, setHasWife] = useState(!!initialData?.wife);
+  const [wifeFirstName, setWifeFirstName] = useState(initialData?.wife?.firstName ?? '');
+  const [wifeFatherName, setWifeFatherName] = useState(initialData?.wife?.fatherName ?? '');
+  const [sons, setSons] = useState<string[]>(initialData?.sons.map(s => s.firstName) ?? []);
+  const [yahrzeits, setYahrzeits] = useState<Yahrzeit[]>(initialData?.yahrzeits ?? []);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const parsha = getBarMitzvahParsha(dob);
-
-  function updateDob(partial: Partial<HebrewDate>) {
-    setDob(prev => ({ ...prev, ...partial }));
-  }
+  // Suggest parsha when date changes (only if user hasn't manually picked one)
+  useEffect(() => {
+    const suggested = getBarMitzvahParsha(dob);
+    if (suggested !== 'לא ידוע') setParsha(suggested);
+  }, [dob.day, dob.month]);
 
   function validate(): boolean {
     const e: Record<string, string> = {};
@@ -56,16 +59,23 @@ export default function MemberFormModal({ onSave, onClose }: Props) {
   function handleSubmit() {
     if (!validate()) return;
     const draft: MemberDraft = {
+      id: initialData?.id ?? ('member_' + Date.now()),
       name: { firstName: firstName.trim(), lastName: lastName.trim(), fatherName: fatherName.trim(), gender: 'male' },
       phone: phone.trim(),
+      ...(email.trim() ? { email: email.trim() } : {}),
       dateOfBirth: dob,
-      barMitzvahParsha: parsha !== 'לא ידוע' ? parsha : undefined,
+      barMitzvahParsha: parsha || undefined,
       wife: hasWife
         ? { firstName: wifeFirstName.trim(), lastName: lastName.trim(), fatherName: wifeFatherName.trim(), gender: 'female' }
         : undefined,
       sons: sons.filter(Boolean).map(s => ({ firstName: s.trim() })),
+      yahrzeits: yahrzeits.filter(y => y.name.trim()),
     };
     onSave(draft);
+  }
+
+  function updateYahrzeit(index: number, partial: Partial<Yahrzeit>) {
+    setYahrzeits(prev => prev.map((y, i) => i === index ? { ...y, ...partial } : y));
   }
 
   return (
@@ -76,7 +86,9 @@ export default function MemberFormModal({ onSave, onClose }: Props) {
       <div className="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl shadow-2xl border border-amber-200 flex flex-col max-h-[92dvh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-100">
-          <h2 className="text-lg font-extrabold text-amber-950 font-['Heebo']">הוספת חבר קהילה</h2>
+          <h2 className="text-lg font-extrabold text-amber-950 font-['Heebo']">
+            {isEdit ? 'עריכת פרופיל' : 'הוספת חבר קהילה'}
+          </h2>
           <button onClick={onClose} className="p-1.5 rounded-full hover:bg-amber-100 transition-colors">
             <X size={18} className="text-amber-600" />
           </button>
@@ -84,6 +96,8 @@ export default function MemberFormModal({ onSave, onClose }: Props) {
 
         {/* Form */}
         <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-5">
+
+          {/* פרטים אישיים */}
           <FormSection title="פרטים אישיים">
             <Field label="שם פרטי" error={errors.firstName}>
               <input className={input(errors.firstName)} value={firstName} onChange={e => setFirstName(e.target.value)} placeholder="ישראל" />
@@ -97,48 +111,44 @@ export default function MemberFormModal({ onSave, onClose }: Props) {
             <Field label="טלפון" error={errors.phone}>
               <input className={input(errors.phone)} dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="050-0000000" type="tel" />
             </Field>
+            <Field label="כתובת Gmail" error={errors.email}>
+              <input className={input(errors.email)} dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="user@gmail.com" />
+            </Field>
           </FormSection>
 
+          {/* תאריך לידה */}
           <FormSection title="תאריך לידה עברי">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-xs text-amber-700 font-semibold block mb-1">יום</label>
-                <select className={select()} value={dob.day} onChange={e => updateDob({ day: Number(e.target.value) })}>
-                  {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
+                <select className={select()} value={dob.day} onChange={e => setDob(d => ({ ...d, day: Number(e.target.value) }))}>
+                  {HEB_DAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
                 </select>
               </div>
               <div>
                 <label className="text-xs text-amber-700 font-semibold block mb-1">חודש</label>
-                <select className={select()} value={dob.month} onChange={e => updateDob({ month: Number(e.target.value) })}>
+                <select className={select()} value={dob.month} onChange={e => setDob(d => ({ ...d, month: Number(e.target.value) }))}>
                   {MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
                 </select>
               </div>
-              <div>
-                <label className="text-xs text-amber-700 font-semibold block mb-1">שנה</label>
-                <select className={select()} value={dob.year} onChange={e => updateDob({ year: Number(e.target.value) })}>
-                  {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
-                </select>
-              </div>
             </div>
-            <div className="mt-2 bg-amber-50 rounded-xl px-4 py-2.5 flex items-center gap-2 border border-amber-200">
-              <span className="text-xs text-amber-600 font-semibold">פרשת בר מצווה:</span>
-              <span className="text-sm font-extrabold text-amber-900 font-['Heebo']">{parsha}</span>
-            </div>
+            <Field label="פרשת בר מצווה">
+              <select className={select()} value={parsha} onChange={e => setParsha(e.target.value)}>
+                <option value="">-- בחר פרשה --</option>
+                {PARSHIOT.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </Field>
           </FormSection>
 
+          {/* משפחה */}
           <FormSection title="משפחה">
             <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={hasWife}
-                onChange={e => setHasWife(e.target.checked)}
-                className="w-4 h-4 accent-amber-600"
-              />
+              <input type="checkbox" checked={hasWife} onChange={e => setHasWife(e.target.checked)} className="w-4 h-4 accent-amber-600" />
               <span className="text-sm text-amber-900 font-semibold">יש אשה</span>
             </label>
 
             {hasWife && (
-              <div className="flex flex-col gap-3 mt-2 pl-6 border-r-2 border-amber-200 pr-4">
+              <div className="flex flex-col gap-3 mt-2 border-r-2 border-amber-200 pr-4">
                 <Field label="שם פרטי של האשה" error={errors.wifeFirstName}>
                   <input className={input(errors.wifeFirstName)} value={wifeFirstName} onChange={e => setWifeFirstName(e.target.value)} placeholder="שרה" />
                 </Field>
@@ -159,39 +169,69 @@ export default function MemberFormModal({ onSave, onClose }: Props) {
                       onChange={e => setSons(prev => prev.map((s, j) => j === i ? e.target.value : s))}
                       placeholder={`שם הבן ה-${i + 1}`}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setSons(prev => prev.filter((_, j) => j !== i))}
-                      className="p-1.5 text-amber-400 hover:text-rose-500 transition-colors shrink-0"
-                    >
+                    <button type="button" onClick={() => setSons(prev => prev.filter((_, j) => j !== i))} className="p-1.5 text-amber-400 hover:text-rose-500 transition-colors shrink-0">
                       <Trash2 size={15} />
                     </button>
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={() => setSons(prev => [...prev, ''])}
-                className="mt-2 flex items-center gap-1 text-sm text-amber-600 hover:text-amber-800 font-extrabold transition-colors"
-              >
+              <button type="button" onClick={() => setSons(prev => [...prev, ''])} className="mt-2 flex items-center gap-1 text-sm text-amber-600 hover:text-amber-800 font-extrabold transition-colors">
                 <Plus size={15} /> הוסף בן
               </button>
             </div>
           </FormSection>
+
+          {/* יארצייטים */}
+          <FormSection title="יארצייטים">
+            <div className="flex flex-col gap-3">
+              {yahrzeits.map((yz, i) => (
+                <div key={i} className="bg-amber-50 rounded-xl border border-amber-200 p-3 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Flame size={13} className="text-amber-500 shrink-0" />
+                    <input
+                      className={`${input()} flex-1`}
+                      value={yz.name}
+                      onChange={e => updateYahrzeit(i, { name: e.target.value })}
+                      placeholder='שם הנפטר ז״ל'
+                    />
+                    <button type="button" onClick={() => setYahrzeits(prev => prev.filter((_, j) => j !== i))} className="p-1 text-amber-400 hover:text-rose-500 transition-colors shrink-0">
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-xs text-amber-700 font-semibold block mb-1">יום</label>
+                      <select className={select()} value={yz.day} onChange={e => updateYahrzeit(i, { day: Number(e.target.value) })}>
+                        {HEB_DAYS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs text-amber-700 font-semibold block mb-1">חודש</label>
+                      <select className={select()} value={yz.month} onChange={e => updateYahrzeit(i, { month: Number(e.target.value) })}>
+                        {MONTHS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setYahrzeits(prev => [...prev, { ...DEFAULT_YZ }])}
+              className="mt-1 flex items-center gap-1 text-sm text-amber-600 hover:text-amber-800 font-extrabold transition-colors"
+            >
+              <Plus size={15} /> הוסף יארצייט
+            </button>
+          </FormSection>
+
         </div>
 
         {/* Footer */}
         <div className="border-t border-amber-100 px-6 py-4 flex gap-3">
-          <button
-            onClick={handleSubmit}
-            className="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors"
-          >
-            שמירה
+          <button onClick={handleSubmit} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors">
+            {isEdit ? 'שמור שינויים' : 'שמירה'}
           </button>
-          <button
-            onClick={onClose}
-            className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-2xl py-2.5 font-extrabold text-sm transition-colors"
-          >
+          <button onClick={onClose} className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-2xl py-2.5 font-extrabold text-sm transition-colors">
             ביטול
           </button>
         </div>

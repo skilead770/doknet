@@ -1,12 +1,12 @@
 import * as Hebcal from '@hebcal/core';
 import type { HebrewDate } from '../types';
 
-const MONTH_NAMES: Record<number, string> = {
+export const MONTH_NAMES: Record<number, string> = {
   1: 'ניסן', 2: 'אייר', 3: 'סיוון', 4: 'תמוז', 5: 'אב', 6: 'אלול',
   7: 'תשרי', 8: 'חשוון', 9: 'כסלו', 10: 'טבת', 11: 'שבט', 12: 'אדר', 13: 'אדר ב׳',
 };
 
-const HEB_NUMS = [
+export const HEB_NUMS = [
   '', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י',
   'יא', 'יב', 'יג', 'יד', 'טו', 'טז', 'יז', 'יח', 'יט', 'כ',
   'כא', 'כב', 'כג', 'כד', 'כה', 'כו', 'כז', 'כח', 'כט', 'ל',
@@ -54,6 +54,21 @@ export function getBarMitzvahParsha(dob: HebrewDate): string {
     return 'לא ידוע';
   }
 }
+
+export function formatYahrzeit(day: number, month: number): string {
+  const d = HEB_NUMS[day] ?? String(day);
+  const m = MONTH_NAMES[month] ?? String(month);
+  return `${d}׳ ${m}`;
+}
+
+export const PARSHIOT = [
+  'בראשית','נח','לך לך','וירא','חיי שרה','תולדות','ויצא','וישלח','וישב','מקץ','ויגש','ויחי',
+  'שמות','וארא','בא','בשלח','יתרו','משפטים','תרומה','תצוה','כי תשא','ויקהל','פקודי',
+  'ויקרא','צו','שמיני','תזריע','מצורע','אחרי מות','קדושים','אמור','בהר','בחוקותי',
+  'במדבר','נשא','בהעלותך','שלח','קרח','חוקת','בלק','פינחס','מטות','מסעי',
+  'דברים','ואתחנן','עקב','ראה','שופטים','כי תצא','כי תבוא','נצבים','וילך','האזינו','וזאת הברכה',
+  'ויקהל-פקודי','תזריע-מצורע','אחרי מות-קדושים','בהר-בחוקותי','מטות-מסעי','נצבים-וילך',
+];
 
 export function hebrewDateFromGregorian(date: Date): HebrewDate {
   const hd = new Hebcal.HDate(date);

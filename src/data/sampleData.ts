@@ -10,6 +10,7 @@ export const SAMPLE_MEMBERS: CommunityMember[] = [
       gender: 'male',
     },
     phone: '050-1234567',
+    email: 'avraham.cohen@gmail.com',
     dateOfBirth: { year: 5750, month: 7, day: 15 },   // ט"ו תשרי תש"נ
     barMitzvahParsha: 'סוכות',
     wife: {
@@ -22,6 +23,10 @@ export const SAMPLE_MEMBERS: CommunityMember[] = [
       { firstName: 'ישמעאל', dateOfBirth: { year: 5775, month: 1, day: 10 } },
       { firstName: 'יצחק', dateOfBirth: { year: 5778, month: 3, day: 22 } },
     ],
+    yahrzeits: [
+      { name: 'אבא ז״ל', day: 10, month: 7 },
+      { name: 'סבא ז״ל', day: 3, month: 11 },
+    ],
     status: 'approved',
   },
   {
@@ -33,6 +38,7 @@ export const SAMPLE_MEMBERS: CommunityMember[] = [
       gender: 'male',
     },
     phone: '052-9876543',
+    email: 'moshe.levi@gmail.com',
     dateOfBirth: { year: 5748, month: 1, day: 7 },    // ז' ניסן תשמ"ח
     barMitzvahParsha: 'מצורע',
     wife: {
@@ -56,6 +62,7 @@ export const SAMPLE_MEMBERS: CommunityMember[] = [
       gender: 'male',
     },
     phone: '054-5556666',
+    email: 'david.mizrachi@gmail.com',
     dateOfBirth: { year: 5755, month: 11, day: 3 },   // ג' שבט תשנ"ה
     barMitzvahParsha: 'בשלח',
     wife: {

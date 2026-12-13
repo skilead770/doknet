@@ -1,14 +1,18 @@
-import { X, Phone, Calendar, BookOpen, Heart, Users } from 'lucide-react';
+import { X, Phone, Calendar, BookOpen, Heart, Users, Flame, Mail } from 'lucide-react';
 import type { CommunityMember } from '../types';
 import { formatHebrewName } from '../types';
-import { formatHebrewDate } from '../lib/hebrewDate';
+import { formatHebrewDate, formatYahrzeit } from '../lib/hebrewDate';
 
 interface Props {
   member: CommunityMember;
   onClose: () => void;
+  loggedInMember?: CommunityMember | null;
+  onEdit?: (member: CommunityMember) => void;
 }
 
-export default function MemberDetailModal({ member, onClose }: Props) {
+export default function MemberDetailModal({ member, onClose, loggedInMember, onEdit }: Props) {
+  const canEdit = loggedInMember?.id === member.id;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm"
@@ -38,6 +42,13 @@ export default function MemberDetailModal({ member, onClose }: Props) {
                 {member.phone}
               </a>
             </DetailRow>
+            {member.email && (
+              <DetailRow icon={<Mail size={15} className="text-amber-500" />} label="אימייל">
+                <a href={`mailto:${member.email}`} className="text-amber-700 underline underline-offset-2 font-semibold" dir="ltr">
+                  {member.email}
+                </a>
+              </DetailRow>
+            )}
             <DetailRow icon={<Calendar size={15} className="text-amber-500" />} label="תאריך לידה">
               <span className="font-semibold text-amber-950">{formatHebrewDate(member.dateOfBirth)}</span>
             </DetailRow>
@@ -69,13 +80,24 @@ export default function MemberDetailModal({ member, onClose }: Props) {
               )}
             </Section>
           )}
+
+          {/* יארצייטים */}
+          {member.yahrzeits && member.yahrzeits.length > 0 && (
+            <Section title="יארצייטים">
+              {member.yahrzeits.map((yz, i) => (
+                <DetailRow key={i} icon={<Flame size={15} className="text-amber-500" />} label={yz.name}>
+                  <span className="font-semibold text-amber-950">{formatYahrzeit(yz.day, yz.month)}</span>
+                </DetailRow>
+              ))}
+            </Section>
+          )}
         </div>
 
         {/* Footer */}
         <div className="border-t border-amber-100 px-6 py-4 flex gap-3">
           <button
-            onClick={() => alert('בקרוב')}
-            className="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors"
+            onClick={() => canEdit && onEdit ? onEdit(member) : alert('בקרוב')}
+            className={`flex-1 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors ${canEdit ? 'bg-amber-600 hover:bg-amber-700' : 'bg-amber-400 cursor-default'}`}
           >
             עריכה
           </button>
