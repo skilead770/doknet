@@ -1,4 +1,3 @@
-import { Phone, Calendar, Heart, Users, BookOpen } from 'lucide-react';
 import type { CommunityMember } from '../types';
 import { formatHebrewName } from '../types';
 import { formatHebrewDate } from '../lib/hebrewDate';
@@ -12,78 +11,50 @@ export default function MemberCard({ member, onClick }: Props) {
   const statusLabel = member.status === 'approved' ? 'פעיל' : member.status === 'pending' ? 'ממתין' : 'לא פעיל';
   const statusClass =
     member.status === 'approved'
-      ? 'bg-emerald-100 text-emerald-700'
+      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
       : member.status === 'pending'
-      ? 'bg-amber-100 text-amber-700'
+      ? 'bg-amber-100 text-amber-900 border border-amber-300'
       : 'bg-slate-100 text-slate-500';
+
+  const initial = member.name.firstName[0] ?? '?';
+
+  const subtitle = [
+    member.phone,
+    member.barMitzvahParsha ? `פרשת ${member.barMitzvahParsha}` : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <button
       onClick={onClick}
-      className="w-full text-right bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col gap-3 hover:shadow-md hover:border-indigo-200 transition-all duration-150 cursor-pointer"
+      className="w-full text-right p-3.5 sm:p-4 rounded-2xl border border-amber-100 bg-amber-50/30 hover:bg-amber-50/70 transition-all flex items-center justify-between gap-3 cursor-pointer"
     >
-      {/* Name + status */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <h2 className="text-base font-bold text-slate-800 leading-snug truncate">
-            {formatHebrewName(member.name)}
-          </h2>
-          <p className="text-sm text-slate-400 mt-0.5">{member.name.lastName}</p>
-        </div>
-        <span className={`text-xs font-semibold px-2.5 py-1 rounded-full shrink-0 ${statusClass}`}>
-          {statusLabel}
-        </span>
+      {/* Initials avatar */}
+      <div className="w-9 h-9 rounded-full bg-amber-200 text-amber-900 flex items-center justify-center font-bold text-sm shrink-0">
+        {initial}
       </div>
 
-      <div className="border-t border-slate-100" />
-
-      {/* Details */}
-      <div className="flex flex-col gap-2">
-        <Row icon={<Phone size={13} className="text-indigo-400" />}>
-          <span dir="ltr" className="text-slate-600 text-sm">{member.phone}</span>
-        </Row>
-
-        <Row icon={<Calendar size={13} className="text-indigo-400" />}>
-          <span className="text-slate-600 text-sm">{formatHebrewDate(member.dateOfBirth)}</span>
-          {member.barMitzvahParsha && (
-            <>
-              <span className="text-slate-300 mx-1">·</span>
-              <BookOpen size={12} className="text-indigo-300 inline shrink-0" />
-              <span className="text-slate-500 text-sm mr-1">פרשת {member.barMitzvahParsha}</span>
-            </>
-          )}
-        </Row>
-
+      {/* Name + subtitle */}
+      <div className="flex-1 min-w-0 text-right">
+        <p className="font-extrabold text-amber-950 font-['Heebo'] truncate leading-snug">
+          {formatHebrewName(member.name)}
+        </p>
+        <p className="text-xs text-amber-700 truncate mt-0.5">{subtitle}</p>
         {member.wife && (
-          <Row icon={<Heart size={13} className="text-rose-400" />}>
-            <span className="text-slate-600 text-sm">{formatHebrewName(member.wife)}</span>
-          </Row>
-        )}
-
-        {member.sons.length > 0 && (
-          <Row icon={<Users size={13} className="text-indigo-400" />}>
-            <div className="flex flex-wrap gap-1">
-              {member.sons.map((son, i) => (
-                <span
-                  key={i}
-                  className="bg-indigo-50 text-indigo-700 text-xs font-medium px-2 py-0.5 rounded-full"
-                >
-                  {son.firstName} בן {member.name.firstName}
-                </span>
-              ))}
-            </div>
-          </Row>
+          <p className="text-xs text-amber-600 truncate mt-0.5">
+            אשה: {formatHebrewName(member.wife)}
+          </p>
         )}
       </div>
-    </button>
-  );
-}
 
-function Row({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="shrink-0">{icon}</span>
-      <div className="flex items-center flex-wrap gap-1 min-w-0">{children}</div>
-    </div>
+      {/* Hebrew date */}
+      <div className="hidden sm:block text-xs text-amber-700 shrink-0 text-left">
+        {formatHebrewDate(member.dateOfBirth)}
+      </div>
+
+      {/* Status badge */}
+      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${statusClass}`}>
+        {statusLabel}
+      </span>
+    </button>
   );
 }
