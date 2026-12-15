@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "doknet-718c6"
+  },
+  "targets": {
+    "doknet-718c6": {
+      "hosting": {
+        "staging": [
+          "doknet-718c6"
+        ],
+        "prod": [
+          "doknet"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

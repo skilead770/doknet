@@ -1,4 +1,4 @@
-import { X, Phone, Calendar, BookOpen, Heart, Users, Flame, Mail, Star } from 'lucide-react';
+import { X, Phone, Calendar, BookOpen, Heart, Users, Flame, Mail, Star, Printer } from 'lucide-react';
 import type { CommunityMember } from '../types';
 import { formatHebrewName } from '../types';
 import { formatHebrewDate, formatYahrzeit } from '../lib/hebrewDate';
@@ -6,12 +6,63 @@ import { formatHebrewDate, formatYahrzeit } from '../lib/hebrewDate';
 interface Props {
   member: CommunityMember;
   onClose: () => void;
-  loggedInMember?: CommunityMember | null;
+  canEdit?: boolean;
   onEdit?: (member: CommunityMember) => void;
 }
 
-export default function MemberDetailModal({ member, onClose, loggedInMember, onEdit }: Props) {
-  const canEdit = loggedInMember?.id === member.id;
+export default function MemberDetailModal({ member, onClose, canEdit = false, onEdit }: Props) {
+
+  function printMember() {
+    const tribeName = member.tribe ?? '';
+    const tribeColor = member.tribe === 'כהן' ? '#2563eb' : member.tribe === 'לוי' ? '#7c3aed' : '#d97706';
+    const fatherLine = member.name.fatherName ? `בן ${member.name.fatherName}` : '';
+    const parshaLine = member.barMitzvahParsha ? `פרשת ${member.barMitzvahParsha}` : '';
+    const phoneLine = member.phone || '';
+    const wifeLine = member.wife ? `אשה: ${member.wife.firstName} בת ${member.wife.fatherName}` : '';
+    const yahrzeitLines = (member.yahrzeits ?? []).map(y => `${y.name}: ${formatYahrzeit(y.day, y.month)}`).join('<br>');
+
+    const html = `<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8">
+  <style>
+    body { margin: 0; font-family: 'Arial Hebrew', Arial, sans-serif; background: #f5f0e8; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { width: 320px; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.18); background: white; }
+    .header { background: linear-gradient(135deg, ${tribeColor}, ${tribeColor}cc); padding: 28px 20px 48px; text-align: center; position: relative; }
+    .tribe-badge { position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.3); color: white; font-size: 11px; font-weight: 900; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.4); }
+    .avatar { width: 68px; height: 68px; border-radius: 50%; background: rgba(255,255,255,0.25); border: 2px solid rgba(255,255,255,0.5); display: flex; align-items: center; justify-content: center; margin: 0 auto; font-size: 30px; font-weight: 900; color: white; }
+    .name-pill { margin: -22px 16px 0; background: white; border-radius: 14px; padding: 10px 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.06); position: relative; }
+    .name-pill .first { font-size: 17px; font-weight: 900; color: #1c1917; text-align: center; }
+    .name-pill .last { font-size: 13px; color: #78350f; text-align: center; }
+    .name-pill .father { font-size: 11px; color: #d97706; text-align: center; }
+    .body { padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #451a03; }
+    .label { font-weight: 700; color: #92400e; min-width: 80px; }
+    .divider { border: none; border-top: 1px solid #fde68a; margin: 4px 0; }
+    .footer { background: #fffbeb; border-top: 1px solid #fde68a; padding: 8px 16px; text-align: center; font-size: 10px; color: #a16207; }
+    @media print { body { background: white; } .card { box-shadow: none; } }
+  </style></head><body>
+  <div class="card">
+    <div class="header">
+      ${tribeName ? `<div class="tribe-badge">${tribeName}</div>` : ''}
+      <div class="avatar">${member.name.firstName[0]}</div>
+    </div>
+    <div class="name-pill">
+      <div class="first">${member.name.firstName}</div>
+      <div class="last">${member.name.lastName}</div>
+      ${fatherLine ? `<div class="father">${fatherLine}</div>` : ''}
+    </div>
+    <div class="body">
+      ${parshaLine ? `<div class="row"><span class="label">📖 פרשה</span><span>${parshaLine}</span></div>` : ''}
+      ${phoneLine ? `<div class="row" dir="ltr"><span class="label" dir="rtl">📞 טלפון</span><span>${phoneLine}</span></div>` : ''}
+      ${wifeLine ? `<div class="row"><span class="label">❤️ אשה</span><span>${wifeLine}</span></div>` : ''}
+      ${yahrzeitLines ? `<hr class="divider"><div class="row" style="flex-direction:column;align-items:flex-start;gap:4px"><span class="label">🕯️ יארצייטים</span><span style="font-size:12px">${yahrzeitLines}</span></div>` : ''}
+    </div>
+    <div class="footer">דוקנט · ניהול חברי קהילה</div>
+  </div>
+  <script>window.onload = () => { window.print(); }<\/script>
+  </body></html>`;
+
+    const win = window.open('', '_blank', 'width=420,height=640');
+    if (win) { win.document.write(html); win.document.close(); }
+  }
 
   return (
     <div
@@ -37,15 +88,6 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
         <div className="overflow-y-auto flex-1 px-6 py-5 flex flex-col gap-5">
           {/* פרטים אישיים */}
           <Section title="פרטים אישיים">
-            {member.tribe && (
-              <DetailRow icon={<Star size={15} className={member.tribe === 'כהן' ? 'text-blue-500' : member.tribe === 'לוי' ? 'text-purple-500' : 'text-amber-500'} />} label="שבט">
-                <span className={`font-black text-sm px-2.5 py-0.5 rounded-full ${
-                  member.tribe === 'כהן' ? 'bg-blue-100 text-blue-800' :
-                  member.tribe === 'לוי' ? 'bg-purple-100 text-purple-800' :
-                  'bg-slate-100 text-slate-700'
-                }`}>{member.tribe}</span>
-              </DetailRow>
-            )}
             <DetailRow icon={<Phone size={15} className="text-amber-500" />} label="טלפון">
               <a href={`tel:${member.phone}`} className="text-amber-700 underline underline-offset-2 font-semibold" dir="ltr">
                 {member.phone}
@@ -58,9 +100,11 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
                 </a>
               </DetailRow>
             )}
-            <DetailRow icon={<Calendar size={15} className="text-amber-500" />} label="תאריך לידה">
-              <span className="font-semibold text-amber-950">{formatHebrewDate(member.dateOfBirth)}</span>
-            </DetailRow>
+            {member.dateOfBirth && (
+              <DetailRow icon={<Calendar size={15} className="text-amber-500" />} label="תאריך לידה">
+                <span className="font-semibold text-amber-950">{formatHebrewDate(member.dateOfBirth)}</span>
+              </DetailRow>
+            )}
             {member.barMitzvahParsha && (
               <DetailRow icon={<BookOpen size={15} className="text-amber-500" />} label="פרשת בר מצווה">
                 <span className="font-semibold text-amber-950">פרשת {member.barMitzvahParsha}</span>
@@ -86,7 +130,7 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
                   <div className="flex flex-col gap-1">
                     {member.sons.map((son, i) => (
                       <span key={i} className="font-semibold text-amber-950">
-                        {son.firstName} {member.name.lastName} בן {member.name.firstName}
+                        {son.firstName} בן {member.name.firstName}
                       </span>
                     ))}
                   </div>
@@ -119,13 +163,22 @@ export default function MemberDetailModal({ member, onClose, loggedInMember, onE
         </div>
 
         {/* Footer */}
-        <div className="border-t border-amber-100 px-6 py-4 flex gap-3">
+        <div className="border-t border-amber-100 px-6 py-4 flex gap-2">
           <button
-            onClick={() => canEdit && onEdit ? onEdit(member) : alert('בקרוב')}
-            className={`flex-1 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors ${canEdit ? 'bg-amber-600 hover:bg-amber-700' : 'bg-amber-400 cursor-default'}`}
+            onClick={printMember}
+            className="bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl py-2.5 px-3 font-extrabold text-sm transition-colors flex items-center gap-1.5 shrink-0"
+            title="הדפסת כרטיסייה"
           >
-            עריכה
+            <Printer size={15} />
           </button>
+          {canEdit && (
+            <button
+              onClick={() => onEdit?.(member)}
+              className="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors"
+            >
+              עריכה
+            </button>
+          )}
           <button
             onClick={onClose}
             className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-2xl py-2.5 font-extrabold text-sm transition-colors"
@@ -158,7 +211,7 @@ function DetailRow({
     <div className="flex items-start gap-3">
       <span className="mt-0.5 shrink-0">{icon}</span>
       <div className="flex-1 min-w-0">
-        <p className="text-xs text-amber-600 mb-0.5 font-semibold">{label}</p>
+        {label && <p className="text-xs text-amber-600 mb-0.5 font-semibold">{label}</p>}
         <div className="text-sm text-amber-950">{children}</div>
       </div>
     </div>

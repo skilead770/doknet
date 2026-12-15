@@ -9,11 +9,11 @@ export interface HebrewName {
 
 export function formatHebrewName(name: HebrewName): string {
   const particle = name.gender === 'female' ? 'בת' : 'בן';
-  return `${name.firstName} ${name.lastName} ${particle} ${name.fatherName}`;
+  return `${name.firstName} ${particle} ${name.fatherName}`;
 }
 
 export interface HebrewDate {
-  year: number;    // e.g. 5750
+  year?: number;   // e.g. 5750 — optional when only day+month known
   month: number;   // 1 = Nisan, 7 = Tishrei (Hebcal convention)
   day: number;
 }
@@ -44,7 +44,7 @@ export interface CommunityMember {
   tribe?: Tribe;
   phone: string;
   email?: string;
-  dateOfBirth: HebrewDate;
+  dateOfBirth?: HebrewDate;
   barMitzvahParsha?: string;   // derived from dateOfBirth via hebcal
   wife?: HebrewName;
   sons: Son[];
@@ -56,3 +56,23 @@ export interface CommunityMember {
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+export interface Manager {
+  uid?: string;
+  email: string;
+  name: string;
+  addedAt: string;
+}
+
+export interface PendingRegistration {
+  id: string;
+  uid: string;
+  email: string;
+  googleDisplayName: string;
+  fullName: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  memberId?: string;
+}
+
+export type UserRole = 'manager' | 'member' | 'pending' | 'approved_unlinked' | 'unauthorized';

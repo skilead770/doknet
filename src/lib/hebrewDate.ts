@@ -15,6 +15,7 @@ export const HEB_NUMS = [
 export function formatHebrewDate(d: HebrewDate): string {
   const day = HEB_NUMS[d.day] ?? String(d.day);
   const month = MONTH_NAMES[d.month] ?? String(d.month);
+  if (!d.year) return `${day}׳ ${month}`;
   const yearStr = Hebcal.gematriya(d.year);
   return `${day}׳ ${month} ${yearStr}`;
 }
@@ -35,6 +36,7 @@ function getCalendarForYear(hebrewYear: number): Hebcal.Event[] {
 }
 
 export function getBarMitzvahParsha(dob: HebrewDate): string {
+  if (!dob.year) return 'לא ידוע';
   try {
     const hdate = new Hebcal.HDate(dob.day, dob.month, dob.year);
     const bmYear = dob.year + 13;
@@ -99,6 +101,52 @@ export function parshaMatchesWeek(memberParsha: string, weekParsha: string): boo
   const weekParts = weekParsha.split('-');
   const memberParts = memberParsha.split('-');
   return weekParts.some(w => memberParts.some(m => m === w));
+}
+
+export interface YahrzeitHit {
+  memberId: string;
+  memberName: string;
+  memberPhone: string;
+  yahrzeitName: string;
+  day: number;
+  month: number;
+}
+
+export function getWeeklyYahrzeits(members: import('../types').CommunityMember[]): YahrzeitHit[] {
+  try {
+    const today = new Hebcal.HDate(new Date());
+    const nextShabbat = today.onOrAfter(6);
+    const fromAbs = today.abs();
+    const toAbs = nextShabbat.abs();
+    const curYear = today.getFullYear();
+
+    const hits: YahrzeitHit[] = [];
+    for (const m of members) {
+      if (!m.yahrzeits?.length) continue;
+      for (const y of m.yahrzeits) {
+        for (const yr of [curYear, curYear + 1]) {
+          try {
+            const hd = new Hebcal.HDate(y.day, y.month, yr);
+            const abs = hd.abs();
+            if (abs >= fromAbs && abs <= toAbs) {
+              hits.push({
+                memberId: m.id,
+                memberName: `${m.name.lastName} ${m.name.firstName}`,
+                memberPhone: m.phone,
+                yahrzeitName: y.name,
+                day: y.day,
+                month: y.month,
+              });
+              break;
+            }
+          } catch { /* invalid date (e.g. Adar in non-leap year) */ }
+        }
+      }
+    }
+    return hits;
+  } catch {
+    return [];
+  }
 }
 
 export function hebrewDateFromGregorian(date: Date): HebrewDate {

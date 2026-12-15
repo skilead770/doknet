@@ -29,7 +29,7 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
   const [fatherName, setFatherName] = useState(initialData?.name.fatherName ?? '');
   const [phone, setPhone] = useState(initialData?.phone ?? '');
   const [email, setEmail] = useState(initialData?.email ?? '');
-  const [dob, setDob] = useState(initialData?.dateOfBirth ?? DEFAULT_DOB);
+  const [dob, setDob] = useState<{ year?: number; month: number; day: number }>(initialData?.dateOfBirth ?? DEFAULT_DOB);
   const [parsha, setParsha] = useState(initialData?.barMitzvahParsha ?? getBarMitzvahParsha(DEFAULT_DOB));
   const [hasWife, setHasWife] = useState(!!initialData?.wife);
   const [wifeFirstName, setWifeFirstName] = useState(initialData?.wife?.firstName ?? '');
@@ -54,7 +54,6 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
     if (!firstName.trim()) e.firstName = 'שדה חובה';
     if (!lastName.trim()) e.lastName = 'שדה חובה';
     if (!fatherName.trim()) e.fatherName = 'שדה חובה';
-    if (!phone.trim()) e.phone = 'שדה חובה';
     if (hasWife && !wifeFirstName.trim()) e.wifeFirstName = 'שדה חובה';
     if (hasWife && !wifeFatherName.trim()) e.wifeFatherName = 'שדה חובה';
     setErrors(e);
@@ -137,8 +136,8 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
                 ))}
               </div>
             </div>
-            <Field label="טלפון" error={errors.phone}>
-              <input className={input(errors.phone)} dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="050-0000000" type="tel" />
+            <Field label="טלפון (אופציונלי)">
+              <input className={input()} dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} placeholder="050-0000000" type="tel" />
             </Field>
             <Field label="כתובת Gmail" error={errors.email}>
               <input className={input(errors.email)} dir="ltr" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="user@gmail.com" />
