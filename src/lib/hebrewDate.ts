@@ -1,5 +1,5 @@
 import * as Hebcal from '@hebcal/core';
-import type { HebrewDate } from '../types';
+import type { HebrewDate, HebrewName, CommunityMember } from '../types';
 
 export const MONTH_NAMES: Record<number, string> = {
   1: 'ניסן', 2: 'אייר', 3: 'סיוון', 4: 'תמוז', 5: 'אב', 6: 'אלול',
@@ -49,12 +49,22 @@ export function getBarMitzvahParsha(dob: HebrewDate): string {
     );
 
     if (parshaEvent) {
-      return parshaEvent.render('he').replace(/^פרשת\s*/, '') || 'לא ידוע';
+      return normParsha(parshaEvent.render('he')) || 'לא ידוע';
     }
     return 'לא ידוע';
   } catch {
     return 'לא ידוע';
   }
+}
+
+// Normalize a parsha name: replace Hebrew maqaf ־ with ASCII - FIRST (it falls inside the
+// nikud Unicode range so must be converted before stripping), then strip nikud, then prefix.
+function normParsha(s: string): string {
+  return s
+    .replace(/־/g, '-')
+    .replace(/[֑-ׇ]/g, '')
+    .replace(/^פרשת\s*/, '')
+    .trim();
 }
 
 export function formatYahrzeit(day: number, month: number): string {
@@ -72,9 +82,9 @@ export const PARSHIOT = [
   'ויקהל-פקודי','תזריע-מצורע','אחרי מות-קדושים','בהר-בחוקותי','מטות-מסעי','נצבים-וילך',
 ];
 
-export function getCurrentParsha(): string {
+export function getCurrentParsha(baseDate?: Date): string {
   try {
-    const today = new Hebcal.HDate(new Date());
+    const today = new Hebcal.HDate(baseDate ?? new Date());
     const nextShabbat = today.onOrAfter(6);
     const events = Hebcal.calendar({
       year: nextShabbat.getFullYear(),
@@ -87,7 +97,7 @@ export function getCurrentParsha(): string {
       e => e.getDate().abs() === shabbatAbs && e.getDesc().startsWith('Parashat ')
     );
     if (parshaEvent) {
-      return parshaEvent.render('he').replace(/^פרשת\s*/, '');
+      return normParsha(parshaEvent.render('he'));
     }
     return '';
   } catch {
@@ -96,10 +106,12 @@ export function getCurrentParsha(): string {
 }
 
 export function parshaMatchesWeek(memberParsha: string, weekParsha: string): boolean {
-  if (!memberParsha || !weekParsha) return false;
-  if (memberParsha === weekParsha) return true;
-  const weekParts = weekParsha.split('-');
-  const memberParts = memberParsha.split('-');
+  const wp = normParsha(weekParsha);
+  const mp = normParsha(memberParsha);
+  if (!wp || !mp) return false;
+  if (wp === mp) return true;
+  const weekParts = wp.split('-');
+  const memberParts = mp.split('-');
   return weekParts.some(w => memberParts.some(m => m === w));
 }
 
@@ -112,9 +124,9 @@ export interface YahrzeitHit {
   month: number;
 }
 
-export function getWeeklyYahrzeits(members: import('../types').CommunityMember[]): YahrzeitHit[] {
+export function getWeeklyYahrzeits(members: import('../types').CommunityMember[], baseDate?: Date): YahrzeitHit[] {
   try {
-    const today = new Hebcal.HDate(new Date());
+    const today = new Hebcal.HDate(baseDate ?? new Date());
     const nextShabbat = today.onOrAfter(6);
     const fromAbs = today.abs();
     const toAbs = nextShabbat.abs();
@@ -143,6 +155,97 @@ export function getWeeklyYahrzeits(members: import('../types').CommunityMember[]
         }
       }
     }
+    return hits;
+  } catch {
+    return [];
+  }
+}
+
+export interface AliyotHit {
+  memberId: string;
+  memberName: HebrewName;
+  memberPhone: string;
+  tribe?: string;
+  type: 'birthday' | 'yahrzeit' | 'anniversary';
+  eventLabel: string;   // e.g. "יום הולדת", "יום הולדת בנו יוסף", "יארצייט אבא ז״ל"
+  day: number;
+  month: number;
+  absDate: number;
+}
+
+// Returns members who get an aliyah on the UPCOMING Shabbat because their
+// birthday or yahrzeit falls in the week that follows it (Shabbat – Friday).
+export function getWeeklyAliyot(members: CommunityMember[], baseDate?: Date): AliyotHit[] {
+  try {
+    const today = new Hebcal.HDate(baseDate ?? new Date());
+    const nextShabbat = today.onOrAfter(6);
+    const fromAbs = nextShabbat.abs();       // this coming Shabbat
+    const toAbs   = nextShabbat.abs() + 6;  // following Friday
+    const curYear = today.getFullYear();
+    const hits: AliyotHit[] = [];
+
+    const checkDate = (day: number, month: number): number | null => {
+      for (const yr of [curYear, curYear + 1]) {
+        try {
+          const abs = new Hebcal.HDate(day, month, yr).abs();
+          if (abs >= fromAbs && abs <= toAbs) return abs;
+        } catch { /* leap-year Adar edge cases */ }
+      }
+      return null;
+    };
+
+    for (const m of members) {
+      // Member's own Hebrew birthday
+      if (m.dateOfBirth?.day && m.dateOfBirth?.month) {
+        const abs = checkDate(m.dateOfBirth.day, m.dateOfBirth.month);
+        if (abs !== null) {
+          hits.push({
+            memberId: m.id, memberName: m.name, memberPhone: m.phone, tribe: m.tribe,
+            type: 'birthday', eventLabel: 'יום הולדת',
+            day: m.dateOfBirth.day, month: m.dateOfBirth.month, absDate: abs,
+          });
+        }
+      }
+
+      // Sons' birthdays
+      for (const son of m.sons ?? []) {
+        if (son.dateOfBirth?.day && son.dateOfBirth?.month) {
+          const abs = checkDate(son.dateOfBirth.day, son.dateOfBirth.month);
+          if (abs !== null) {
+            hits.push({
+              memberId: m.id, memberName: m.name, memberPhone: m.phone, tribe: m.tribe,
+              type: 'birthday', eventLabel: `יום הולדת בנו ${son.firstName}`,
+              day: son.dateOfBirth.day, month: son.dateOfBirth.month, absDate: abs,
+            });
+          }
+        }
+      }
+
+      // Yahrzeits
+      for (const y of m.yahrzeits ?? []) {
+        const abs = checkDate(y.day, y.month);
+        if (abs !== null) {
+          hits.push({
+            memberId: m.id, memberName: m.name, memberPhone: m.phone, tribe: m.tribe,
+            type: 'yahrzeit', eventLabel: y.name.startsWith('יארצייט') ? y.name : `יארצייט ${y.name}`,
+            day: y.day, month: y.month, absDate: abs,
+          });
+        }
+      }
+
+      // Wedding anniversary
+      if (m.weddingAnniversary?.day && m.weddingAnniversary?.month) {
+        const abs = checkDate(m.weddingAnniversary.day, m.weddingAnniversary.month);
+        if (abs !== null) {
+          hits.push({
+            memberId: m.id, memberName: m.name, memberPhone: m.phone, tribe: m.tribe,
+            type: 'anniversary', eventLabel: 'יום נישואין',
+            day: m.weddingAnniversary.day, month: m.weddingAnniversary.month, absDate: abs,
+          });
+        }
+      }
+    }
+
     return hits;
   } catch {
     return [];

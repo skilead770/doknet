@@ -217,7 +217,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-stone-100 flex flex-col" dir="rtl">
       {/* Header */}
-      <header className="bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-500 text-white px-5 py-5 shadow-lg">
+      <header className="no-print bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-500 text-white px-5 py-5 shadow-lg">
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="bg-white/10 rounded-xl p-2.5">
@@ -250,13 +250,37 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      {/* Active tab indicator strip */}
-      <div className="bg-white border-b border-stone-200 px-5 py-2.5 shadow-xs">
-        <div className="max-w-2xl mx-auto flex items-center gap-2 text-sm font-extrabold text-stone-700 font-['Heebo']">
-          {activeTab === 'members'     && <><Users size={15} className="text-amber-600" /> חברי קהילה</>}
-          {activeTab === 'weekly'      && <><BookOpen size={15} className="text-amber-600" /> דוח שבועי</>}
-          {activeTab === 'manage'      && <><ShieldCheck size={15} className="text-amber-600" /> ניהול</>}
-          {activeTab === 'suggestions' && <><Lightbulb size={15} className="text-amber-600" /> הצעות לשיפור</>}
+      {/* Tab bar / active tab strip */}
+      <div className="no-print bg-white border-b border-stone-200 px-4 py-2 shadow-xs">
+        <div className="max-w-2xl mx-auto">
+          {role === 'manager' ? (
+            <div className="flex gap-1" dir="rtl">
+              {([
+                { id: 'members',     label: 'חברים',  icon: <Users size={14} /> },
+                { id: 'weekly',      label: 'שבועי',  icon: <BookOpen size={14} /> },
+                { id: 'manage',      label: 'ניהול',  icon: <ShieldCheck size={14} /> },
+                { id: 'suggestions', label: 'הצעות',  icon: <Lightbulb size={14} /> },
+              ] as const).map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all font-['Heebo'] ${
+                    activeTab === tab.id
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-stone-500 hover:bg-stone-100'
+                  }`}
+                >
+                  {tab.icon}
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm font-extrabold text-stone-700 font-['Heebo']">
+              {activeTab === 'members'     && <><Users size={15} className="text-amber-600" /> חברי קהילה</>}
+              {activeTab === 'suggestions' && <><Lightbulb size={15} className="text-amber-600" /> הצעות לשיפור</>}
+            </div>
+          )}
         </div>
       </div>
 
@@ -266,7 +290,7 @@ export default function App() {
         </div>
       ) : activeTab === 'weekly' && role === 'manager' ? (
         <div className="px-4 pt-4 pb-28 max-w-2xl w-full mx-auto">
-          <ManagerDashboard members={members} managerName={myMember?.name.firstName ?? managerData?.name ?? currentUser.displayName ?? undefined} />
+          <ManagerDashboard members={members} managerName={myMember?.name.firstName ?? managerData?.name ?? currentUser.displayName ?? undefined} onSelectMember={setSelectedMember} />
         </div>
       ) : activeTab === 'suggestions' ? (
         <div className="px-4 pt-5 pb-28 max-w-2xl w-full mx-auto">
@@ -427,7 +451,7 @@ export default function App() {
       {activeTab === 'members' && role === 'manager' && (
         <button
           onClick={() => setShowForm(true)}
-          className="fixed bottom-6 left-5 flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-5 py-3.5 rounded-full shadow-lg shadow-amber-200 font-extrabold text-sm transition-all active:scale-95"
+          className="no-print fixed bottom-6 left-5 flex items-center gap-2 bg-amber-600 hover:bg-amber-700 text-white px-5 py-3.5 rounded-full shadow-lg shadow-amber-200 font-extrabold text-sm transition-all active:scale-95"
         >
           <Plus size={18} />
           הוסף חבר
