@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { collection, getDocs, query, where, deleteDoc, doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebaseClient';
-import { approveRegistration, rejectRegistration, addManager } from '../lib/authService';
+import { approveRegistration, rejectRegistration, addManager, linkRegistration } from '../lib/authService';
 import { findBestMatches, scoreLabel } from '../lib/fuzzyMatch';
 import type { PendingRegistration, CommunityMember, Manager } from '../types';
-import { CheckCircle, XCircle, Clock, Users, ChevronDown, ShieldPlus, UserCheck, Mail, Trash2, Shield, Lightbulb, Trash, ClipboardList } from 'lucide-react';
+import { CheckCircle, XCircle, Clock, Users, ChevronDown, ShieldPlus, UserCheck, Mail, Trash2, Shield, Lightbulb, Trash, ClipboardList, AlertTriangle, Link2 } from 'lucide-react';
 import type { Timestamp } from 'firebase/firestore';
 
 interface Suggestion {
@@ -32,10 +32,13 @@ interface Props {
 
 export default function ManagerPanel({ members }: Props) {
   const [pending, setPending] = useState<PendingRegistration[]>([]);
+  const [unlinked, setUnlinked] = useState<PendingRegistration[]>([]);
   const [managers, setManagers] = useState<Array<Manager & { docId: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [selectedMemberId, setSelectedMemberId] = useState<Record<string, string>>({});
+  const [selectedUnlinkedId, setSelectedUnlinkedId] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [linkBusy, setLinkBusy] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [joinRequests, setJoinRequests] = useState<JoinRequest[]>([]);
 
@@ -52,9 +55,14 @@ export default function ManagerPanel({ members }: Props) {
       getDocs(collection(db, 'managers')),
       getDocs(collection(db, 'suggestions')),
       getDocs(query(collection(db, 'joinRequests'), where('status', '==', 'pending'))),
-    ]).then(([pendingSnap, managersSnap, suggestionsSnap, joinSnap]) => {
+      getDocs(query(collection(db, 'pendingRegistrations'), where('status', '==', 'approved'))),
+    ]).then(([pendingSnap, managersSnap, suggestionsSnap, joinSnap, approvedSnap]) => {
       const regs = pendingSnap.docs.map(d => d.data() as PendingRegistration);
       setPending(regs);
+      const unlinkedRegs = approvedSnap.docs
+        .map(d => d.data() as PendingRegistration)
+        .filter(r => !r.memberId);
+      setUnlinked(unlinkedRegs);
       const managersData = managersSnap.docs.map(d => ({ ...(d.data() as Manager), docId: d.id }));
       setManagers(managersData);
       // Migrate old sanitized-email doc IDs to raw email doc IDs
@@ -102,6 +110,18 @@ export default function ManagerPanel({ members }: Props) {
       setPending(prev => prev.filter(r => r.id !== reg.id));
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function handleLink(reg: PendingRegistration) {
+    const memberId = selectedUnlinkedId[reg.id];
+    if (!memberId) return;
+    setLinkBusy(reg.id);
+    try {
+      await linkRegistration(reg, memberId);
+      setUnlinked(prev => prev.filter(r => r.id !== reg.id));
+    } finally {
+      setLinkBusy(null);
     }
   }
 
@@ -264,6 +284,63 @@ export default function ManagerPanel({ members }: Props) {
         </section>
       )}
 
+      {/* ── Approved but Unlinked ── */}
+      {unlinked.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Link2 size={16} className="text-orange-500" />
+            <span className="font-extrabold text-stone-700 font-['Heebo']">
+              אושרו ללא קישור ({unlinked.length})
+            </span>
+          </div>
+          <p className="text-xs text-stone-400 font-semibold -mt-1">משתמשים שאושרו אך לא קושרו לכרטיס — ניתן לקשר עכשיו</p>
+
+          {unlinked.map(reg => (
+            <div key={reg.id} className="bg-white rounded-2xl border border-orange-100 p-4 flex flex-col gap-3 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-extrabold text-stone-800">{reg.fullName}</p>
+                  <p className="text-xs text-stone-500" dir="ltr">{reg.email}</p>
+                </div>
+                <span className="text-xs text-orange-600 bg-orange-50 border border-orange-200 rounded-lg px-2 py-0.5 font-bold shrink-0">ללא קישור</span>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-bold text-stone-500 flex items-center gap-1">
+                  <Users size={11} /> קשר לחבר קיים
+                </label>
+                <div className="relative">
+                  <select
+                    value={selectedUnlinkedId[reg.id] ?? ''}
+                    onChange={e => setSelectedUnlinkedId(prev => ({ ...prev, [reg.id]: e.target.value }))}
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm appearance-none bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  >
+                    <option value="">— בחר חבר —</option>
+                    {members
+                      .sort((a, b) => a.name.lastName.localeCompare(b.name.lastName, 'he'))
+                      .map(m => (
+                        <option key={m.id} value={m.id}>
+                          {m.name.lastName} {m.name.firstName}
+                        </option>
+                      ))}
+                  </select>
+                  <ChevronDown size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none" />
+                </div>
+              </div>
+
+              <button
+                onClick={() => handleLink(reg)}
+                disabled={!selectedUnlinkedId[reg.id] || linkBusy === reg.id}
+                className="flex items-center justify-center gap-1.5 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-extrabold py-2.5 rounded-xl text-sm transition-all"
+              >
+                <Link2 size={14} />
+                {linkBusy === reg.id ? '...' : 'קשר עכשיו'}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* ── Pending Registrations ── */}
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
@@ -341,15 +418,23 @@ export default function ManagerPanel({ members }: Props) {
                   </div>
                 </div>
 
+                {/* Warning when approving without a link */}
+                {!selectedMemberId[reg.id] && (
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                    <AlertTriangle size={12} className="shrink-0" />
+                    אישור ללא קישור — המשתמש יצטרך לזהות עצמו בכניסה הבאה
+                  </div>
+                )}
+
                 {/* Approve / Reject */}
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleApprove(reg)}
                     disabled={busy === reg.id}
-                    className="flex-1 flex items-center justify-center gap-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white font-extrabold py-2.5 rounded-xl text-sm transition-all"
+                    className={`flex-1 flex items-center justify-center gap-1.5 disabled:opacity-60 text-white font-extrabold py-2.5 rounded-xl text-sm transition-all ${selectedMemberId[reg.id] ? 'bg-green-600 hover:bg-green-700' : 'bg-amber-500 hover:bg-amber-600'}`}
                   >
                     <CheckCircle size={14} />
-                    {busy === reg.id ? '...' : 'אשר וקשר'}
+                    {busy === reg.id ? '...' : selectedMemberId[reg.id] ? 'אשר וקשר' : 'אשר ללא קישור'}
                   </button>
                   <button
                     onClick={() => handleReject(reg)}

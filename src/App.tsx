@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Search, Plus, Users, BookOpen, LayoutGrid, List, ShieldCheck, Pencil, ChevronDown, ChevronUp, Menu, Lightbulb } from 'lucide-react';
+import { Search, Plus, Users, BookOpen, LayoutGrid, List, Layers, ShieldCheck, Pencil, ChevronDown, ChevronUp, Menu, Lightbulb } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './lib/firebaseClient';
-import { signOut, resolveUserRole } from './lib/authService';
+import { signOut, resolveUserRole, claimMemberRecord } from './lib/authService';
 import { MEMBERS_DATA } from './data/membersData';
 import type { CommunityMember, UserRole, Manager } from './types';
 import FlipCard from './components/FlipCard';
@@ -11,6 +11,7 @@ import DrawerView from './components/DrawerView';
 import MemberDetailModal from './components/MemberDetailModal';
 import MemberFormModal from './components/MemberFormModal';
 import ManagerDashboard from './components/ManagerDashboard';
+import SwipeCardsView from './components/SwipeCardsView';
 import LoginScreen from './components/LoginScreen';
 import ManagerPanel from './components/ManagerPanel';
 import ClaimMemberScreen from './components/ClaimMemberScreen';
@@ -38,7 +39,8 @@ export default function App() {
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [registeredFullName, setRegisteredFullName] = useState('');
   const [activeTab, setActiveTab] = useState<'members' | 'weekly' | 'manage' | 'suggestions'>('members');
-  const [viewMode, setViewMode] = useState<'drawer' | 'cards'>('drawer');
+  const [viewMode, setViewMode] = useState<'drawer' | 'cards' | 'swipe'>('drawer');
+  const [linkAfterCreate, setLinkAfterCreate] = useState(false);
 
   // Resolve role whenever auth user changes
   useEffect(() => {
@@ -139,16 +141,29 @@ export default function App() {
       ? { ...exists, ...draft }
       : { ...draft, status: 'approved' as const };
 
-    if (db) {
-      await setDoc(doc(db, 'members', record.id), { ...record, updatedAt: serverTimestamp() }, { merge: true });
-    }
+    try {
+      if (db) {
+        await setDoc(doc(db, 'members', record.id), { ...record, updatedAt: serverTimestamp() }, { merge: true });
+      }
 
-    setMembers(prev => exists
-      ? prev.map(m => m.id === record.id ? record : m)
-      : [record, ...prev]
-    );
-    setShowForm(false);
-    setEditingMember(null);
+      // If creating a new member from the approved_unlinked flow, link userId to the new record
+      if (!exists && linkAfterCreate && currentUser) {
+        await claimMemberRecord(currentUser.uid, currentUser.email ?? '', record.id);
+        setMyMember({ ...record, userId: currentUser.uid, email: currentUser.email ?? record.email ?? '' });
+        setLinkAfterCreate(false);
+      }
+
+      setMembers(prev => exists
+        ? prev.map(m => m.id === record.id ? record : m)
+        : [record, ...prev]
+      );
+      setShowForm(false);
+      setEditingMember(null);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      console.error('[handleSave] Firestore write failed:', msg);
+      alert(`שגיאה בשמירה: ${msg}`);
+    }
   }
 
   function handleEdit(member: CommunityMember) {
@@ -189,7 +204,7 @@ export default function App() {
         fullName={registeredFullName}
         members={members}
         onClaimed={handleClaimed}
-        onCreateNew={() => { setRole('member'); setShowForm(true); }}
+        onCreateNew={() => { setRole('member'); setLinkAfterCreate(true); setShowForm(true); }}
         onSignOut={handleSignOut}
       />
     );
@@ -376,6 +391,16 @@ export default function App() {
               <List size={13} /> מגירה
             </button>
             <button
+              onClick={() => setViewMode('swipe')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                viewMode === 'swipe'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <Layers size={13} /> גלריה
+            </button>
+            <button
               onClick={() => setViewMode('cards')}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 viewMode === 'cards'
@@ -388,7 +413,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Hebrew alphabet tabs — card mode only (DrawerView has its own nav) */}
+        {/* Hebrew alphabet tabs — card mode only */}
         {viewMode === 'cards' && !query && lettersWithMembers.length > 1 && (
           <div className="flex flex-wrap gap-1.5">
             <button
@@ -417,7 +442,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Card View — 3D flip grid */}
+        {/* Views */}
         {viewMode === 'cards' ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {displayedMembers.map(member => (
@@ -434,6 +459,8 @@ export default function App() {
               </div>
             )}
           </div>
+        ) : viewMode === 'swipe' ? (
+          <SwipeCardsView members={filtered} onSelectMember={setSelectedMember} />
         ) : (
           /* Drawer View — 3D cabinet */
           <DrawerView

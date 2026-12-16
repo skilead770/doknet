@@ -6,7 +6,7 @@ import { getBarMitzvahParsha, HEB_NUMS, MONTH_NAMES, PARSHIOT } from '../lib/heb
 type MemberDraft = Omit<CommunityMember, 'status' | 'createdAt' | 'updatedAt'>;
 
 interface Props {
-  onSave: (member: MemberDraft) => void;
+  onSave: (member: MemberDraft) => Promise<void> | void;
   onClose: () => void;
   initialData?: CommunityMember;
 }
@@ -42,6 +42,7 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
   const [yahrzeits, setYahrzeits] = useState<Yahrzeit[]>(initialData?.yahrzeits ?? []);
   const [tribe, setTribe] = useState<Tribe | ''>(initialData?.tribe ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
 
   // Suggest parsha when date changes (only if user hasn't manually picked one)
   useEffect(() => {
@@ -53,32 +54,33 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
     const e: Record<string, string> = {};
     if (!firstName.trim()) e.firstName = 'שדה חובה';
     if (!lastName.trim()) e.lastName = 'שדה חובה';
-    if (!fatherName.trim()) e.fatherName = 'שדה חובה';
     if (hasWife && !wifeFirstName.trim()) e.wifeFirstName = 'שדה חובה';
-    if (hasWife && !wifeFatherName.trim()) e.wifeFatherName = 'שדה חובה';
     setErrors(e);
     return Object.keys(e).length === 0;
   }
 
-  function handleSubmit() {
+  async function handleSubmit() {
     if (!validate()) return;
+    setSaving(true);
     const draft: MemberDraft = {
-      id: initialData?.id ?? ('member_' + Date.now()),
+      id: initialData?.id ?? crypto.randomUUID(),
       name: { firstName: firstName.trim(), lastName: lastName.trim(), fatherName: fatherName.trim(), gender: 'male' },
       phone: phone.trim(),
       ...(email.trim() ? { email: email.trim() } : {}),
       dateOfBirth: dob,
-      barMitzvahParsha: parsha || undefined,
-      wife: hasWife
-        ? { firstName: wifeFirstName.trim(), lastName: lastName.trim(), fatherName: wifeFatherName.trim(), gender: 'female' }
-        : undefined,
+      ...(parsha ? { barMitzvahParsha: parsha } : {}),
+      ...(hasWife ? { wife: { firstName: wifeFirstName.trim(), lastName: lastName.trim(), fatherName: wifeFatherName.trim(), gender: 'female' } } : {}),
       sons: sons.filter(Boolean).map(s => ({ firstName: s.trim() })),
       sonsInLaw: sonsInLaw.filter(s => s.firstName.trim()),
       ...(anniversary ? { weddingAnniversary: anniversary } : {}),
       yahrzeits: yahrzeits.filter(y => y.name.trim()),
       ...(tribe ? { tribe } : {}),
     };
-    onSave(draft);
+    try {
+      await onSave(draft);
+    } finally {
+      setSaving(false);
+    }
   }
 
   function updateYahrzeit(index: number, partial: Partial<Yahrzeit>) {
@@ -112,8 +114,8 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
             <Field label="שם משפחה" error={errors.lastName}>
               <input className={input(errors.lastName)} value={lastName} onChange={e => setLastName(e.target.value)} placeholder="ישראלי" />
             </Field>
-            <Field label="שם האב" error={errors.fatherName}>
-              <input className={input(errors.fatherName)} value={fatherName} onChange={e => setFatherName(e.target.value)} placeholder="אברהם" />
+            <Field label="שם האב (אופציונלי)">
+              <input className={input()} value={fatherName} onChange={e => setFatherName(e.target.value)} placeholder="אברהם" />
             </Field>
             <div>
               <label className="text-sm font-semibold text-amber-900 block mb-2">כהן / לוי / ישראל</label>
@@ -323,8 +325,8 @@ export default function MemberFormModal({ onSave, onClose, initialData }: Props)
 
         {/* Footer */}
         <div className="border-t border-amber-100 px-6 py-4 flex gap-3">
-          <button onClick={handleSubmit} className="flex-1 bg-amber-600 hover:bg-amber-700 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors">
-            {isEdit ? 'שמור שינויים' : 'שמירה'}
+          <button onClick={handleSubmit} disabled={saving} className="flex-1 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white rounded-2xl py-2.5 font-extrabold text-sm transition-colors">
+            {saving ? 'שומר...' : isEdit ? 'שמור שינויים' : 'שמירה'}
           </button>
           <button onClick={onClose} className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-2xl py-2.5 font-extrabold text-sm transition-colors">
             ביטול

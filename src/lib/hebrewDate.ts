@@ -227,7 +227,7 @@ export function getWeeklyAliyot(members: CommunityMember[], baseDate?: Date): Al
         if (abs !== null) {
           hits.push({
             memberId: m.id, memberName: m.name, memberPhone: m.phone, tribe: m.tribe,
-            type: 'yahrzeit', eventLabel: y.name.startsWith('יארצייט') ? y.name : `יארצייט ${y.name}`,
+            type: 'yahrzeit', eventLabel: 'יארצייט',
             day: y.day, month: y.month, absDate: abs,
           });
         }

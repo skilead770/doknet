@@ -14,6 +14,7 @@ import {
   doc,
   setDoc,
   updateDoc,
+  runTransaction,
 } from 'firebase/firestore';
 import { auth, db } from './firebaseClient';
 import { SUPER_ADMIN_EMAIL } from './config';
@@ -127,17 +128,19 @@ export async function submitRegistration(user: User, fullName: string): Promise<
 
 export async function approveRegistration(reg: PendingRegistration, memberId?: string): Promise<void> {
   if (!db) throw new Error('Firestore not configured');
-  await updateDoc(doc(db, 'pendingRegistrations', reg.id), {
-    status: 'approved',
-    memberId: memberId ?? null,
+  await runTransaction(db, async (tx) => {
+    const regRef = doc(db!, 'pendingRegistrations', reg.id);
+    const snap = await tx.get(regRef);
+    if (snap.data()?.status !== 'pending') throw new Error('Registration already processed');
+    tx.update(regRef, { status: 'approved', memberId: memberId ?? null });
+    if (memberId) {
+      tx.update(doc(db!, 'members', memberId), {
+        userId: reg.uid,
+        email: reg.email,
+        status: 'approved',
+      });
+    }
   });
-  if (memberId) {
-    await updateDoc(doc(db, 'members', memberId), {
-      userId: reg.uid,
-      email: reg.email,
-      status: 'approved',
-    });
-  }
 }
 
 export async function rejectRegistration(regId: string): Promise<void> {
@@ -153,6 +156,13 @@ export async function claimMemberRecord(uid: string, email: string, memberId: st
   if (!pendingSnap.empty) {
     await updateDoc(pendingSnap.docs[0].ref, { memberId, status: 'approved' });
   }
+}
+
+// Link an already-approved (but unlinked) registration to a member record
+export async function linkRegistration(reg: PendingRegistration, memberId: string): Promise<void> {
+  if (!db) throw new Error('Firestore not configured');
+  await updateDoc(doc(db, 'pendingRegistrations', reg.id), { memberId });
+  await updateDoc(doc(db, 'members', memberId), { userId: reg.uid, email: reg.email, status: 'approved' });
 }
 
 export async function addManager(email: string, name: string): Promise<void> {
